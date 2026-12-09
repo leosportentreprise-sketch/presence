@@ -110,7 +110,49 @@ a{color:var(--blue2);text-decoration:none;font-weight:600}
 .bar i{display:block;height:100%;border-radius:4px}
 .future{opacity:.45}
 .lg{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:0}
-@media(prefers-reduced-motion:reduce){.toast,.item.tap,.tog{transition:none}}
+#view.enter{animation:enter .22s ease-out}
+@keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.sk{background:linear-gradient(90deg,var(--line) 25%,light-dark(#f6f8fb,#1c2537) 50%,var(--line) 75%);background-size:300% 100%;animation:sk 1.2s linear infinite;border-radius:10px}
+.sk.line{height:12px}.av.sk{border-radius:50%}
+@keyframes sk{from{background-position:100% 0}to{background-position:0 0}}
+header,#month,.htitle,.eyebrow{transition:all .2s ease}
+header.compact{padding-bottom:8px;box-shadow:0 1px 0 var(--line)}
+header.compact #month,header.compact .htitle{font-size:19px;min-height:30px}
+header.compact .eyebrow{font-size:11px}
+header.compact .logo{width:32px;height:32px;border-radius:10px}
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:0 12px;margin:0 0 12px}
+.search svg{width:18px;height:18px;color:var(--mute);flex:none}
+.search input{border:0;padding:10px 0;min-height:44px;background:none}
+.search input:focus{outline:0}
+.toast{display:flex;align-items:center;gap:14px;pointer-events:none}
+.toast.on{pointer-events:auto}
+.toast .undo{background:none;border:0;color:var(--gold);font:700 13.5px Montserrat,Arial;padding:4px 0 4px 4px;cursor:pointer}
+#ptr{position:fixed;top:calc(env(safe-area-inset-top) + 70px);left:50%;transform:translate(-50%,-40px);width:38px;height:38px;border-radius:50%;background:var(--card);box-shadow:var(--shadow);display:grid;place-items:center;color:var(--blue2);opacity:0;z-index:6;pointer-events:none;transition:opacity .15s}
+#ptr svg{width:20px;height:20px}
+#ptr.spin{opacity:1!important;transform:translate(-50%,10px)!important;animation:spin .7s linear infinite}
+@keyframes spin{to{rotate:360deg}}
+#print{display:none}
+@media print{
+  body>*:not(#print){display:none!important}
+  body:before,body:after{display:none}
+  body{background:#fff;padding:0;color:#0d2a55}
+  #print{display:block;font:11pt Montserrat,Arial,sans-serif;padding:8mm}
+  #print .ph{display:flex;gap:14px;align-items:center;border-bottom:2px solid #E5AF42;padding-bottom:10px;margin-bottom:16px}
+  #print .ph img{width:48px;height:48px;border-radius:12px}
+  #print .pt{font-size:20pt;font-weight:700;color:#004AAD}
+  #print .ps{color:#6b7280;font-size:10pt}
+  #print .pk{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px}
+  #print .pk div{border:1px solid #e5e7eb;border-radius:8px;padding:8px}
+  #print .pk span{display:block;font-size:8.5pt;color:#6b7280}
+  #print .pk b{font-size:13pt}
+  #print .pm{color:#6b7280;font-size:10pt;margin:0 0 12px}
+  #print table{width:100%;border-collapse:collapse;font-size:10pt}
+  #print th{text-align:left;color:#004AAD;border-bottom:1.5px solid #004AAD;padding:6px 4px}
+  #print td{border-bottom:1px solid #eef0f4;padding:6px 4px}
+  #print td:nth-child(n+3),#print th:nth-child(n+3){text-align:right}
+  #print .pf{margin-top:18px;color:#9ca3af;font-size:9pt}
+}
+@media(prefers-reduced-motion:reduce){#view.enter,.sk,#ptr.spin{animation:none}.toast,.item.tap,.tog{transition:none}}
 </style>
 </head>
 <body>
@@ -129,8 +171,11 @@ a{color:var(--blue2);text-decoration:none;font-weight:600}
 </nav>
 <div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
 <div class="toast" id="toast"></div>
+<div id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg></div>
+<div id="print"></div>
 <script>
 {
+const VERSION="2.0";
 const SID="1F74TpXoImNRU2I8cqDp-Adj7BFbK422gCzRg3F93X4M", SV="Google Sheets";
 const MOIS=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
 const JOURS={3:"Mer",4:"Jeu"};
@@ -142,7 +187,9 @@ const eur=n=>(Math.round(n*100)/100).toLocaleString("fr-FR",{minimumFractionDigi
 const col=i=>{let s="";i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
 const q=t=>"'"+t.replace(/'/g,"''")+"'";
 const pad=n=>String(n).padStart(2,"0");
-const toast=t=>{const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2200)};
+const toast=(t,undo)=>{const e=$("toast");e.innerHTML="";const s=document.createElement("span");s.textContent=t;e.appendChild(s);
+  if(undo){const b=document.createElement("button");b.textContent="Annuler";b.className="undo";b.onclick=()=>{e.classList.remove("on");undo()};e.appendChild(b)}
+  e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),undo?5000:2200)};
 const body=p=>p&&p.content&&typeof p.content==="object"&&!Array.isArray(p.content)?p.content:p;
 
 const GAS="https://script.google.com/macros/s/AKfycbz3YbWjV1x_1OwRB8K5I85AYpnblC2vTL2bwZObgQDOM_5JoHN-xSShy_GvWdpA4eNt0g/exec",KK="presence-code";
@@ -163,40 +210,40 @@ const setForm=(range,formulas)=>call("update_formulas",{spreadsheetId:SID,range,
 const batch=requests=>call("update_spreadsheet",{spreadsheetId:SID,requests});
 
 function errText(e){
-  const c=e&&e.code;
-  if(c==="bad_key"||c==="need_key")return"Code d'accès incorrect ou manquant. Recharge l'appli et saisis ton code.";
-  if(c==="needs_reauth")return"La connexion Google Sheets a expiré. Reconnecte-la dans claude.ai › Paramètres › Connecteurs, puis recharge.";
-  if(c==="server_not_connected"||c==="selection_required")return"Le connecteur Google Sheets n'est pas branché sur ce compte. Ajoute-le dans claude.ai › Paramètres › Connecteurs.";
-  if(c==="not_in_manifest"||c==="approval_required"||c==="consent_required")return"L'appli a besoin de ton autorisation pour accéder à Google Sheets. Recharge la page et clique sur « Autoriser ».";
-  if(c==="not_granted"||c==="capability_disabled"||c==="held_export")return"Cette vue ne peut pas accéder à Google Sheets. Ouvre l'appli depuis claude.ai ou l'application Claude.";
-  if(c==="server_unavailable")return"Google Sheets ne répond pas pour l'instant. Réessaie dans quelques secondes.";
-  return"Erreur : "+((e&&e.message)||"action impossible")+". Rien n'a été perdu dans le tableau, réessaie.";
+  const c=e&&e.code,m=(e&&e.message)||"";
+  if(c==="bad_key"||c==="need_key")return"Code d'accès incorrect ou manquant. Saisis à nouveau ton code.";
+  if(c==="server_unavailable")return navigator.onLine?"Google ne répond pas pour l'instant. Tes données sont en sécurité : réessaie dans quelques secondes.":"Pas de réseau. Tes coches sont gardées et partiront dès le retour du réseau.";
+  if(/outil_inconnu/.test(m))return"L'appli a été mise à jour mais pas encore le script Google. Préviens Claude pour finir la mise à jour.";
+  if(/PERMISSION|permission/.test(m))return"Le script Google n'a plus l'autorisation d'accéder au tableau. Il faut la redonner dans Apps Script.";
+  return"Opération refusée par le tableau ("+m.slice(0,120)+"). Rien n'a été modifié : réessaie, ou ouvre le Google Sheet pour vérifier.";
 }
 function fail(e){console.error(e);showBanner(errText(e))}
-function showBanner(t){const v=$("view");v.insertAdjacentHTML("afterbegin",'<div class="banner">'+esc(t)+' <button class="btn ghost" data-a="reload" style="margin-top:8px">Recharger</button></div>')}
+function showBanner(t){const v=$("view");const o=v.querySelector(".banner.err");if(o)o.remove();v.insertAdjacentHTML("afterbegin",'<div class="banner err">'+esc(t)+'<div style="margin-top:10px"><button class="btn ghost small" data-a="refresh">Réessayer</button></div></div>')}
 
 function parseTab(t){const m=/^(\S+) (\d{4})$/.exec(t);if(!m)return null;const i=MOIS.indexOf(m[1]);return i<0?null:{m:i,y:+m[2]}}
 
-async function loadTabs(){
-  const r=await call("get_spreadsheet",{spreadsheetId:SID,fields:["sheets.properties.sheetId","sheets.properties.title","sheets.properties.hidden","sheets.properties.index"]});
-  S.all=(r.sheets||[]).map(s=>s.properties);
-  S.tabs=S.all.filter(p=>!p.hidden&&parseTab(p.title)).map(p=>({...p,...parseTab(p.title)})).sort((a,b)=>a.y-b.y||a.m-b.m);
+/* ---------- données : bootstrap + cache local ---------- */
+const CK="presence-cache-v2";
+function cacheGet(){try{return JSON.parse(localStorage.getItem(CK)||"null")}catch(e){return null}}
+function cachePut(patch){const c=Object.assign(cacheGet()||{months:{}},patch);try{localStorage.setItem(CK,JSON.stringify(c))}catch(e){}return c}
+function cacheMonth(t,v){const c=cacheGet()||{months:{}};c.months=c.months||{};c.months[t]=v;try{localStorage.setItem(CK,JSON.stringify(c))}catch(e){}}
+function applyTabs(props,want){
+  S.all=props;
+  S.tabs=props.filter(p=>!p.hidden&&parseTab(p.title)).map(p=>({...p,...parseTab(p.title)})).sort((a,b)=>a.y-b.y||a.m-b.m);
   const now=new Date(),cur=S.tabs.find(t=>t.y===now.getFullYear()&&t.m===now.getMonth());
-  if(!S.tab||!S.tabs.find(t=>t.title===S.tab.title))S.tab=cur||S.tabs[S.tabs.length-1];
-  else S.tab=S.tabs.find(t=>t.title===S.tab.title);
+  const w=want||(S.tab&&S.tab.title);
+  S.tab=S.tabs.find(t=>t.title===w)||cur||S.tabs[S.tabs.length-1];
   $("month").innerHTML=S.tabs.map(t=>'<option'+(t.title===S.tab.title?" selected":"")+'>'+esc(t.title)+'</option>').join("");
 }
-
-async function loadMonth(keepDate){
-  const t=S.tab,v=await getVals(q(t.title)+"!A1:Z80");
-  const h=v[1]||[],T=h.indexOf("Total séances");
+function applyMonth(v,keepDate){
+  const t=S.tab,h=v[1]||[],T=h.indexOf("Total séances");
   const ix=n=>h.indexOf(n);
   const dates=[];
   for(let c=2;c<T;c++){const m=/(\d{2})\/(\d{2})/.exec(h[c]||"");dates.push({c,label:h[c],d:m?new Date(t.y,+m[2]-1,+m[1]):null})}
   const people=[];
   for(let r=2;r<v.length;r++){const row=v[r]||[];if(!row[0])break;
     people.push({r:r+1,name:row[0],formule:row[1]||"",pres:dates.map(d=>String(row[d.c]).toUpperCase()==="TRUE"),
-      total:num(row[T]),fact:num(row[ix("A facturer")]),paye:num(row[ix("Payé (€)")]),payeRaw:row[ix("Payé (€)")]||"",
+      total:num(row[T]),fact:num(row[ix("A facturer")]),paye:num(row[ix("Payé (€)")]),
       credit:num(row[ix("Crédit reporté")]),rest:num(row[ix("Restant (€)")]),rem:row[ix("Remarques")]||"",statut:row[ix("Statut")]||""})}
   const nr=v[people.length+2]||[];
   S.data={T,h,dates,people,free:!nr[0]&&String(nr[2]).toUpperCase()==="FALSE",cols:{paye:ix("Payé (€)"),rem:ix("Remarques"),exc:ix("Exception (€)")}};
@@ -207,22 +254,39 @@ async function loadMonth(keepDate){
     S.date=(same||past[past.length-1]||dates[0]||{}).c;
   }
   overlay();
-  $("sync").textContent="Présence · à jour "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+}
+function applyExtras(syn,tarifs){
+  const l=(tarifs||[]).map(r=>r[0]).filter(Boolean);if(l.length)S.formules=l;
+  const s=syn||[];
+  const i=s.findIndex(r=>/RELANCER/i.test((r&&r[0])||""));
+  S.relance=i<0?[]:s.slice(i+1).map(r=>r&&r[0]).filter(x=>x&&x.includes("·"));
+  S.cards=(s[2]||[]).filter(Boolean).map(x=>x.split("\n"));
+  S.syn={months:[],total:null,old:null};
+  for(const r of s.slice(4)){if(!r||!r[0])continue;if(r[0]==="TOTAL"){S.syn.total=r;continue}if(/^Dont saison/.test(r[0])){S.syn.old=r;break}
+    const d=tabDate(r[0]);if(d)S.syn.months.push({label:r[0],d,part:num(r[1]),seances:num(r[2]),pres:num(r[3]),fact:num(r[4]),enc:num(r[5]),reste:num(r[6]),trajet:num(r[9]),res:num(r[10]),marge:r[11]||""})}
+}
+function stamp(ts){$("sync").textContent="À jour · "+new Date(ts||Date.now()).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});showQ()}
+async function boot(keepDate){
+  const want=S.tab?S.tab.title:(cacheGet()||{}).month;
+  const r=await call("bootstrap",{month:want});
+  applyTabs(r.sheets,r.month);applyMonth(r.values[0],keepDate);applyExtras(r.values[1],r.values[2]);
+  const ts=Date.now();cachePut({sheets:r.sheets,month:r.month,syn:r.values[1],tarifs:r.values[2],ts});cacheMonth(r.month,r.values[0]);stamp(ts);
+}
+async function loadMonth(keepDate){
+  const t=S.tab.title,v=await getVals(q(t)+"!A1:Z80");
+  if(!S.tab||S.tab.title!==t)return;
+  applyMonth(v,keepDate);cacheMonth(t,v);cachePut({month:t});stamp();
 }
 async function loadExtras(){
-  try{const f=await getVals(q("Tarifs & règles")+"!A4:A6");const l=f.map(r=>r[0]).filter(Boolean);if(l.length)S.formules=l}catch(e){}
-  try{const s=await getVals("Synthèse!A1:A80");
-    const i=s.findIndex(r=>/RELANCER/i.test(r[0]||""));
-    S.relance=i<0?[]:s.slice(i+1).map(r=>r[0]).filter(x=>x&&x.includes("·"));
-    const sv=await getVals("Synthèse!A3:L40");S.cards=(sv[0]||[]).filter(Boolean).map(x=>x.split("\n"));
-    const rows=sv.slice(2);S.syn={months:[],total:null,old:null};
-    for(const r of rows){if(!r||!r[0])continue;if(r[0]==="TOTAL"){S.syn.total=r;continue}if(/^Dont saison/.test(r[0])){S.syn.old=r;break}
-      const d=tabDate(r[0]);if(d)S.syn.months.push({label:r[0],d,part:num(r[1]),seances:num(r[2]),pres:num(r[3]),fact:num(r[4]),enc:num(r[5]),reste:num(r[6]),trajet:num(r[9]),res:num(r[10]),marge:r[11]||""})}
-  }catch(e){}
+  try{const s=await getVals("Synthèse!A1:L80");applyExtras(s,null);cachePut({syn:s})}catch(e){}
+}
+async function refresh(){
+  $("sync").textContent="Mise à jour…";
+  try{await boot(true);render()}catch(e){if(e&&e.code==="bad_key"){showLogin("Code incorrect.");return}if(netErr(e))stamp((cacheGet()||{}).ts);else fail(e)}
 }
 
 let reloadT;
-function softReload(){clearTimeout(reloadT);reloadT=setTimeout(async()=>{try{await loadMonth(true);render();showQ()}catch(e){if(!netErr(e))fail(e)}},900)}
+function softReload(){clearTimeout(reloadT);reloadT=setTimeout(async()=>{try{await loadMonth(true);render()}catch(e){if(!netErr(e))fail(e)}},900)}
 
 /* ---------- rendering ---------- */
 const first=n=>{const w=String(n).trim().split(/\s+/)[0]||"";return w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()};
@@ -237,7 +301,7 @@ function render(){
   const v=$("view");
   document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===S.view));
   $("htitle").hidden=S.view!=="syn";document.querySelector(".mwrap").hidden=S.view==="syn";
-  if(!S.data){v.innerHTML='<p class="load">Chargement…</p>';return}
+  if(!S.data){v.innerHTML='<div class="kpis">'+'<div class="kpi sk" style="height:84px"></div>'.repeat(3)+'</div><div class="list">'+'<div class="item"><div class="av sk"></div><div class="grow"><div class="sk line" style="width:55%"></div><div class="sk line" style="width:30%;margin-top:8px"></div></div></div>'.repeat(6)+'</div>';return}
   const D=S.data;
   const ini=n=>{const w=String(n).trim().split(/\s+/);return((w[0]||"")[0]||"")+((w[1]||"")[0]||"")};
   const av=p=>'<div class="av" aria-hidden="true">'+esc(ini(p.name).toUpperCase())+'</div>';
@@ -257,19 +321,20 @@ function render(){
         '<div class="sub" style="margin-top:7px"><i class="lg" style="background:light-dark(#f0d08f,#6b5524)"></i>Facturé '+eur(m.fact)+' <i class="lg" style="background:var(--blue2);margin-left:8px"></i>Encaissé '+eur(m.enc)+(m.reste>0?' · <span class="due" style="font-weight:600">reste '+eur(m.reste)+'</span>':"")+'</div></div>').join("")+'</div>'+
       '<p class="sub" style="margin:4px 4px 0">Montant à droite : résultat net après trajet.</p>';
   }
+  const search=n=>n>6?'<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="q" placeholder="Rechercher une participante" autocomplete="off" value="'+esc(S.q||"")+'"></div>':"";
   if(S.view==="pres"){
     const di=D.dates.findIndex(d=>d.c===S.date),today=new Date();today.setHours(0,0,0,0);
     const n=di<0?0:D.people.filter(p=>p.pres[di]).length;
     v.innerHTML='<div class="chips">'+D.dates.map(d=>{const p=String(d.label).split(" ");return'<button class="chip'+(d.d&&d.d<today?" past":"")+'" data-a="date" data-c="'+d.c+'" aria-pressed="'+(d.c===S.date)+'" aria-label="'+esc(d.label)+'"><i>'+esc(p[0]||"")+'</i><b>'+esc((p[1]||"").slice(0,2))+'</b></button>'}).join("")+'</div>'+
-      (di<0?'<div class="list empty">Aucune séance ce mois-ci.</div>':'<p class="count"><span>Présentes</span><span><b>'+n+'</b> / '+D.people.length+'</span></p><div class="list">'+
-      D.people.map((p,i)=>'<div class="item tap" data-a="tog" data-i="'+i+'">'+av(p)+'<div class="grow name">'+esc(p.name)+'</div><button class="tog" aria-label="Présente" aria-pressed="'+p.pres[di]+'" tabindex="-1">'+CHECK+'</button></div>').join("")+'</div>');
+      (di<0?'<div class="list empty">Aucune séance ce mois-ci.</div>':search(D.people.length)+'<p class="count"><span>Présentes</span><span><b>'+n+'</b> / '+D.people.length+'</span></p><div class="list">'+
+      D.people.map((p,i)=>'<div class="item tap" data-a="tog" data-i="'+i+'" data-n="'+esc(p.name.toLowerCase())+'">'+av(p)+'<div class="grow name">'+esc(p.name)+'</div><button class="tog" aria-label="Présente" aria-pressed="'+p.pres[di]+'" tabindex="-1">'+CHECK+'</button></div>').join("")+'</div>');
     const sel=v.querySelector('.chip[aria-pressed=true]');if(sel)sel.scrollIntoView({inline:"center",block:"nearest"});
   }
   if(S.view==="pay"){
     const fact=D.people.reduce((a,p)=>a+p.fact,0),pay=D.people.reduce((a,p)=>a+p.paye,0),rest=D.people.reduce((a,p)=>a+Math.max(0,p.rest),0);
     const act=D.people.filter(p=>p.fact||p.paye||p.rest);
     v.innerHTML='<div class="kpis"><div class="kpi"><span>Facturé</span><b>'+eur(fact)+'</b></div><div class="kpi"><span>Encaissé</span><b>'+eur(pay)+'</b></div><div class="kpi hl"><span>Reste</span><b>'+eur(rest)+'</b></div></div>'+
-      (act.length?'<div class="list">'+act.map(p=>{const i=D.people.indexOf(p);return'<div class="item tap" data-a="fiche" data-i="'+i+'">'+av(p)+'<div class="grow"><div class="name">'+esc(p.name)+'</div><div class="sub">'+pl(p.total,"séance")+' · '+eur(p.fact)+'</div></div><span class="pill '+(p.rest>0?"due":p.rest<0?"adv":"ok")+'">'+(p.rest>0?eur(p.rest):p.rest<0?"Avance":"Payé")+'</span></div>'}).join("")+'</div><p class="sub" style="margin:4px">Touche un nom pour encaisser, changer la formule ou corriger.</p>':'<div class="list empty">Rien à facturer pour l\'instant.</div>');
+      (act.length?search(act.length)+'<div class="list">'+act.map(p=>{const i=D.people.indexOf(p);return'<div class="item tap" data-a="fiche" data-i="'+i+'" data-n="'+esc(p.name.toLowerCase())+'">'+av(p)+'<div class="grow"><div class="name">'+esc(p.name)+'</div><div class="sub">'+pl(p.total,"séance")+' · '+eur(p.fact)+'</div></div><span class="pill '+(p.rest>0?"due":p.rest<0?"adv":"ok")+'">'+(p.rest>0?eur(p.rest):p.rest<0?"Avance":"Payé")+'</span></div>'}).join("")+'</div><p class="sub" style="margin:4px">Touche un nom pour encaisser, changer la formule ou corriger.</p>':'<div class="list empty">Rien à facturer pour l\'instant.</div>');
   }
   if(S.view==="msg"){
     const due=D.people.filter(p=>p.rest>0);
@@ -282,19 +347,36 @@ function render(){
       '<h2>Participantes</h2><div class="list"><div class="item tap" data-a="addp"><div class="grow name">Ajouter une participante</div><span class="sub">›</span></div></div>'+
       '<h2>Séances</h2><div class="list">'+D.dates.map((d,di)=>{const n=D.people.filter(p=>p.pres[di]).length;return'<div class="item"><div class="grow"><div class="name">'+esc(d.label)+'</div><div class="sub">'+pl(n,"présente")+'</div></div><button class="btn danger" data-a="annuler" data-c="'+d.c+'" '+(D.dates.length<2?"disabled":"")+'>Annuler</button></div>'}).join("")+'</div>'+
       '<h2>Mois suivant</h2><div class="list"><div class="item"><div class="grow name">'+esc(MOIS[nx.m]+" "+nx.y)+'</div><button class="btn gold small" data-a="ajout">Créer</button></div></div>'+
-      '<div class="list"><div class="item"><a class="grow" href="https://docs.google.com/spreadsheets/d/'+SID+'/edit#gid='+S.tab.sheetId+'">Ouvrir le tableau Google Sheets</a></div></div>'+
+      '<h2>Application</h2><div class="list"><div class="item"><a class="grow" href="https://docs.google.com/spreadsheets/d/'+SID+'/edit#gid='+S.tab.sheetId+'">Ouvrir le tableau Google Sheets</a></div>'+
+      '<div class="item tap" data-a="refresh"><div class="grow name">Actualiser les données</div><span class="sub">'+esc($("sync").textContent)+'</span></div>'+
+      '<div class="item tap" data-a="logout"><div class="grow" style="color:light-dark(#c0392b,#ff8a80);font-weight:600">Se déconnecter de cet appareil</div></div></div>'+
+      '<p class="sub" style="text-align:center;margin:18px 0 0">Présence · version '+VERSION+' · Entreprisport</p>'+
       '<div id="install"></div>';
     setupInstall();loadBilan();
   }
+  filterList();
+  if(S.lastView!==S.view){v.classList.remove("enter");void v.offsetWidth;v.classList.add("enter");S.lastView=S.view}
 }
-async function loadBilan(){
-  const box=$("bilan");if(!box)return;const tab=S.tab.title;
-  try{const v=await getVals("Synthèse!A5:L60"),r=v.find(x=>x[0]===tab);if(!$("bilan")||S.tab.title!==tab)return;
-    const D=S.data,pres=D.people.reduce((a,p)=>a+p.total,0),act=D.people.filter(p=>p.total>0).length;
-    const L=[["Séances",D.dates.length],["Participantes venues",act],["Présences au total",pres],["Facturé",r?r[4]:"—"],["Encaissé",r?r[5]:"—"],["Reste à encaisser",r?r[6]:"—"],["Coût trajet",r?r[9]:"—"],["Résultat net",r?r[10]:"—"]];
-    S.bilan="Bilan "+tab+" – Sport Ecocert\n"+L.map(x=>"• "+x[0]+" : "+x[1]).join("\n");
-    box.innerHTML=L.map((x,i)=>'<div class="item"><div class="grow'+(i===7?" name":"")+'">'+esc(x[0])+'</div><b class="money">'+esc(x[1])+'</b></div>').join("")+'<div class="item"><button class="btn ghost" style="width:100%" data-a="copybilan">Copier le bilan</button></div>';
-  }catch(e){if($("bilan"))$("bilan").innerHTML='<div class="empty">Bilan indisponible pour le moment.</div>'}
+function filterList(){const s=(S.q||"").trim().toLowerCase();document.querySelectorAll("#view .item[data-n]").forEach(e=>{e.style.display=!s||e.dataset.n.includes(s)?"":"none"})}
+function bilanLines(){
+  const D=S.data,tab=S.tab.title,r=((S.syn||{}).months||[]).find(m=>m.label===tab)||{};
+  const pres=D.people.reduce((a,p)=>a+p.total,0),act=D.people.filter(p=>p.total>0).length,has=r.label!=null;
+  return[["Séances",D.dates.length],["Participantes venues",act],["Présences au total",pres],["Facturé",has?eur(r.fact):"—"],["Encaissé",has?eur(r.enc):"—"],["Reste à encaisser",has?eur(r.reste):"—"],["Coût trajet",has?eur(r.trajet):"—"],["Résultat net",has?eur(r.res):"—"]];
+}
+function loadBilan(){
+  const box=$("bilan");if(!box)return;const L=bilanLines();
+  S.bilan="Bilan "+S.tab.title+" – Sport Ecocert\n"+L.map(x=>"• "+x[0]+" : "+x[1]).join("\n");
+  box.innerHTML=L.map((x,i)=>'<div class="item"><div class="grow'+(i===7?" name":"")+'">'+esc(x[0])+'</div><b class="money">'+esc(x[1])+'</b></div>').join("")+'<div class="item"><div class="grid2" style="width:100%"><button class="btn ghost" data-a="copybilan">Copier</button><button class="btn ghost" data-a="pdf">PDF</button></div></div>';
+}
+function pdf(){
+  const D=S.data,L=bilanLines(),ppl=D.people.filter(p=>p.total||p.fact||p.paye);
+  $("print").innerHTML='<div class="ph"><img src="apple-touch-icon.png" alt=""><div><div class="pt">Bilan '+esc(S.tab.title)+'</div><div class="ps">Séances de sport · Ecocert · Entreprisport</div></div></div>'+
+    '<div class="pk">'+L.slice(3).map(x=>'<div><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join("")+'</div>'+
+    '<p class="pm">'+D.dates.length+' séances · '+L[1][1]+' participantes · '+L[2][1]+' présences</p>'+
+    '<table><thead><tr><th>Participante</th><th>Formule</th><th>Séances</th><th>Facturé</th><th>Payé</th><th>Reste</th></tr></thead><tbody>'+
+    ppl.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.formule)+'</td><td>'+p.total+'</td><td>'+eur(p.fact)+'</td><td>'+eur(p.paye)+'</td><td>'+(p.rest>0?eur(p.rest):"—")+'</td></tr>').join("")+'</tbody></table>'+
+    '<p class="pf">Édité le '+new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})+' · Léo Debets · Entreprisport</p>';
+  setTimeout(()=>{try{window.print()}catch(e){toast("Impression indisponible ici")}},50);
 }
 async function copyText(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){openSheet('<h3>Copie le texte</h3><textarea rows="9" id="cp">'+esc(t)+'</textarea><div style="margin-top:12px"><button class="btn" data-a="close">Fermer</button></div>');$("cp").select()}}
 
@@ -343,12 +425,15 @@ async function toggle(i){
   const val=!p.pres[di];p.pres[di]=val;p.total+=val?1:-1;render();
   const range=q(S.tab.title)+"!"+col(S.date)+p.r;
   qSet(qGet().filter(x=>x.range!==range).concat([{range,val}]));
+  try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}
   flush();
 }
 window.addEventListener("online",flush);
 setInterval(()=>{if(qGet().length)flush()},20000);
-async function setFormule(i,f){
-  const p=S.data.people[i];try{await setVals(q(S.tab.title)+"!B"+p.r,[[f]]);toast("Formule enregistrée");softReload()}catch(e){fail(e)}
+async function setFormule(i,f,silent){
+  const p=S.data.people[i],old=p.formule;
+  try{await setVals(q(S.tab.title)+"!B"+p.r,[[f]]);p.formule=f;
+    silent?toast("Formule rétablie"):toast("Formule : "+f,()=>setFormule(i,old,true));softReload()}catch(e){fail(e)}
 }
 function openSheet(html){$("panel").innerHTML=html;$("sheet").classList.add("on")}
 function closeSheet(){$("sheet").classList.remove("on")}
@@ -367,10 +452,15 @@ async function savePay(i,btn){
   const note=m+" reçu le "+dv[2]+"/"+dv[1]+"/"+dv[0]+" : "+eur(a)+".";
   const C=S.data.cols,t=q(S.tab.title);
   try{
+    const oldPay=p.paye,oldRem=p.rem,tab=S.tab.title;
     await setVals(t+"!"+col(C.paye)+p.r,[[Math.round((p.paye+a)*100)/100]]);
     await setVals(t+"!"+col(C.rem)+p.r,[[p.rem?p.rem+" "+note:note]]);
-    closeSheet();toast("Paiement enregistré");await loadMonth(true);render();loadExtras().then(()=>S.view==="msg"&&render());
+    closeSheet();toast("Paiement de "+eur(a)+" enregistré",()=>restorePay(tab,p.r,C,oldPay,oldRem));await loadMonth(true);render();loadExtras().then(render);
   }catch(e){btn.disabled=false;closeSheet();fail(e)}
+}
+async function restorePay(tab,r,C,pay,rem){
+  try{const t=q(tab);await setVals(t+"!"+col(C.paye)+r,[[pay>0?pay:""]]);await setVals(t+"!"+col(C.rem)+r,[[rem||""]]);
+    toast("Paiement annulé");await loadMonth(true);render();loadExtras().then(render)}catch(e){fail(e)}
 }
 const skey=p=>"relance|"+S.tab.title+"|"+p.name;
 function sent(p){try{return localStorage.getItem(skey(p))}catch(e){return null}}
@@ -415,8 +505,9 @@ function corriger(i){
 async function saveCor(i,btn){
   const p=S.data.people[i],a=num($("cpa").value),r=$("cre").value.trim(),C=S.data.cols,t=q(S.tab.title);
   btn.disabled=true;
+  const oldPay=p.paye,oldRem=p.rem,tab=S.tab.title;
   try{await setVals(t+"!"+col(C.paye)+p.r,[[a>0?Math.round(a*100)/100:""]]);await setVals(t+"!"+col(C.rem)+p.r,[[r]]);
-    closeSheet();toast("Paiement corrigé");await loadMonth(true);render();loadExtras()}
+    closeSheet();toast("Paiement corrigé",()=>restorePay(tab,p.r,C,oldPay,oldRem));await loadMonth(true);render();loadExtras().then(render)}
   catch(e){btn.disabled=false;closeSheet();fail(e)}
 }
 async function addPerson(){
@@ -527,7 +618,7 @@ async function createMonth(btn){
         const nf=f.replace(/TRUE;(\d+)\)/,(m0,gid)=>dt+gid+";TRUE;"+id+")").replace(/TRUE;"([^"]+)"\)\)/,(m0,lab)=>dt+'"'+lab+'";TRUE;"'+name+'"))');
         if(nf!==f)await setForm(addr,[[nf]])}
     }}
-    closeSheet();toast(name+" créé");await loadTabs();S.tab=S.tabs.find(t=>t.title===name)||S.tab;await loadMonth(false);await loadExtras();S.view="pres";render();
+    closeSheet();toast(name+" créé");S.tab={title:name};await boot(false);S.view="pres";render();
   }catch(e){btn.disabled=false;step("Arrêt : "+errText(e)+" Vérifie l'onglet dans Google Sheets avant de réessayer.")}
 }
 
@@ -554,6 +645,9 @@ document.addEventListener("click",e=>{
   else if(a==="ajout")ajout();
   else if(a==="create")createMonth(b);
   else if(a==="reload")start();
+  else if(a==="refresh")refresh();
+  else if(a==="pdf")pdf();
+  else if(a==="logout"){setKey(null);try{localStorage.removeItem(CK)}catch(e){}location.reload()}
   else if(a==="login"){const k=($("kcode").value||"").trim().toUpperCase();if(k){setKey(k);start()}}
   else if(a==="fiche")fiche(i);
   else if(a==="histo")histo(i);
@@ -563,10 +657,20 @@ document.addEventListener("click",e=>{
   else if(a==="addp")addPerson();
   else if(a==="saveperson")savePerson(b);
 });
+document.addEventListener("input",e=>{if(e.target.id==="q"){S.q=e.target.value;filterList()}});
+/* en-tête compact au défilement */
+addEventListener("scroll",()=>{document.querySelector("header").classList.toggle("compact",scrollY>28)},{passive:true});
+/* tirer pour actualiser */
+{let y0=null,dy=0;const ptr=$("ptr");
+ addEventListener("touchstart",e=>{if(scrollY<=0&&!$("sheet").classList.contains("on")){y0=e.touches[0].clientY;dy=0}},{passive:true});
+ addEventListener("touchmove",e=>{if(y0==null)return;dy=Math.max(0,e.touches[0].clientY-y0);if(scrollY>0){y0=null;dy=0}ptr.style.transform="translate(-50%,"+(Math.min(dy,110)*.6-40)+"px) rotate("+dy*3+"deg)";ptr.style.opacity=Math.min(1,dy/70)},{passive:true});
+ addEventListener("touchend",async()=>{if(y0==null)return;const go=dy>75;y0=null;
+   if(go){ptr.classList.add("spin");await refresh();try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}
+   ptr.classList.remove("spin");ptr.style.transform="";ptr.style.opacity=0},{passive:true});}
 document.addEventListener("change",e=>{const t=e.target;if(t.dataset&&t.dataset.a==="formule")setFormule(+t.dataset.i,t.value)});
-$("nav").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.view=b.dataset.v;render();window.scrollTo(0,0)});
-$("month").addEventListener("change",async e=>{S.tab=S.tabs.find(t=>t.title===e.target.value);S.data=null;render();try{await loadMonth(false);render()}catch(x){fail(x)}});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.data)softReload()});
+$("nav").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.dataset.v===S.view)return;S.view=b.dataset.v;S.q="";render();window.scrollTo(0,0)});
+$("month").addEventListener("change",async e=>{S.tab=S.tabs.find(t=>t.title===e.target.value);const mv=((cacheGet()||{}).months||{})[S.tab.title];S.data=null;if(mv)applyMonth(mv,false);render();try{await loadMonth(false);render()}catch(x){if(!netErr(x))fail(x)}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.data&&Date.now()-((cacheGet()||{}).ts||0)>60000)refresh()});
 
 function showLogin(msg){
   $("nav").style.display="none";document.querySelector("header").style.display="none";
@@ -575,12 +679,15 @@ function showLogin(msg){
 async function start(){
   if(!getKey()){showLogin();return}
   $("nav").style.display="";document.querySelector("header").style.display="";
-  $("view").innerHTML='<p class="load">Chargement du tableau Google Sheets…</p>';
-  try{
-    await loadTabs();await loadMonth(false);render();showQ();flush();loadExtras().then(render);
-  }catch(e){if(e&&e.code==="bad_key"){showLogin("Code incorrect.");return}$("view").innerHTML="";fail(e)}
+  const c=cacheGet();
+  if(c&&c.sheets){applyTabs(c.sheets,c.month);const mv=(c.months||{})[S.tab.title];if(mv)applyMonth(mv,false);applyExtras(c.syn,c.tarifs)}
+  render();$("sync").textContent="Mise à jour…";
+  try{await boot(!!(c&&c.sheets));render();flush()}
+  catch(e){if(e&&e.code==="bad_key"){showLogin("Code incorrect.");return}
+    if(netErr(e)&&c&&c.sheets){stamp(c.ts);$("sync").textContent="Hors connexion · données du "+new Date(c.ts).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}else fail(e)}
 }
 start();
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 </script>
 </body>
